@@ -749,7 +749,7 @@ fn insert_into_history(history: &mut History, entry: &Entry, log: &mut MergeLog)
     Ok(history.entries.len() > len_before)
 }
 
-/// Merge two histories together, returning the merged history.
+/// Merge two histories together, returning the merged history, oldest first.
 fn merge_history(dest: &History, source: &History, log: &mut MergeLog) -> Result<History, MergeError> {
     let mut entries: Vec<Entry> = Vec::new();
 
@@ -827,6 +827,9 @@ fn merge_history(dest: &History, source: &History, log: &mut MergeLog) -> Result
             (true, true) => break,
         }
     }
+
+    // The loop above takes the newest version first; history is stored oldest first.
+    entries.reverse();
 
     Ok(History { entries })
 }
@@ -1237,9 +1240,9 @@ mod merge_tests {
             }
 
             if let Some(entry_modification_time) = entry.times.last_modification.as_ref() {
-                if last_modification_time.unwrap() < entry_modification_time {
+                if last_modification_time.unwrap() > entry_modification_time {
                     panic!(
-                        "History entries are not ordered by last modification time: {:?} came after {:?}",
+                        "History entries are not oldest first: {:?} came before {:?}",
                         last_modification_time, entry_modification_time
                     );
                 }
@@ -2068,7 +2071,7 @@ mod merge_tests {
         let history = entry.history.clone().unwrap();
         assert_history_ordered(&history);
         assert_eq!(
-            history.entries[0].get(fields::TITLE),
+            history.entries.last().unwrap().get(fields::TITLE),
             Some("entry2_modified_in_source")
         );
     }
@@ -2375,11 +2378,11 @@ mod merge_tests {
         let merged_history = entry.history.clone().unwrap();
         assert_history_ordered(&merged_history);
         assert_eq!(merged_history.entries.len(), 2);
+        assert_eq!(merged_history.entries[0].get(fields::TITLE), Some("entry1"));
         assert_eq!(
-            merged_history.entries[0].get(fields::TITLE),
+            merged_history.entries[1].get(fields::TITLE),
             Some("entry1_updated_from_destination")
         );
-        assert_eq!(merged_history.entries[1].get(fields::TITLE), Some("entry1"));
 
         // Merging again should not result in any additional change.
         let merge_result = destination_db.merge(&destination_db.clone()).unwrap();
@@ -2420,11 +2423,11 @@ mod merge_tests {
         let merged_history = entry.history.clone().unwrap();
         assert_history_ordered(&merged_history);
         assert_eq!(merged_history.entries.len(), 2);
+        assert_eq!(merged_history.entries[0].get(fields::TITLE), Some("entry1"));
         assert_eq!(
-            merged_history.entries[0].get(fields::TITLE),
+            merged_history.entries[1].get(fields::TITLE),
             Some("entry1_updated_from_source")
         );
-        assert_eq!(merged_history.entries[1].get(fields::TITLE), Some("entry1"));
 
         // Merging the same source again should not result in any additional change.
         let merge_result = destination_db.merge(&source_db).unwrap();
@@ -3211,6 +3214,6 @@ mod merge_tests {
         let history = entry.history.clone().unwrap();
         assert_history_ordered(&history);
         let titles: Vec<_> = history.entries.iter().map(|e| e.get(fields::TITLE)).collect();
-        assert_eq!(titles, [Some("first change"), Some("entry1")]);
+        assert_eq!(titles, [Some("entry1"), Some("first change")]);
     }
 }

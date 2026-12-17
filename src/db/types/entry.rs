@@ -391,7 +391,7 @@ impl EntryMut<'_> {
         let historical = entry.clone();
         entry.history.get_or_insert_default().add_entry(historical);
 
-        // every history version moved down one place
+        // the new version went to the end of the history; record which attachments it uses
         let attachment_ids = self.database.entry_attachment_ids(id);
         self.database.sync_attachment_refs(id, attachment_ids);
 
