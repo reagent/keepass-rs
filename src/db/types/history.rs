@@ -13,6 +13,9 @@ pub struct History {
 impl History {
     /// Add a version to the end of the history, as the newest one
     pub fn add_entry(&mut self, mut entry: Entry) {
+        // DISCUSS: should we make sure that the last modification time is not the same
+        // or older than the newest entry in the history (the last one)?
+
         // Remove the history from the new history entry to avoid having
         // an exponential number of history entries.
         entry.history.take();
